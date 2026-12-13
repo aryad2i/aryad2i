@@ -1,19 +1,27 @@
-# Menjalankan KuliahKu
+# Backend KuliahKu - Progress 2
 
-Jalankan perintah berikut dari folder proyek:
+## Isi Progress 2
+- Database MySQL `kuliahku`.
+- Tabel `users`, `mata_kuliah`, `tugas`, dan `jadwal_kuliah`.
+- Backend Node.js + Express.
+- Koneksi MySQL menggunakan `mysql2`.
+- Endpoint pemeriksaan server dan database.
 
-```powershell
-npm start
-```
+## Cara menjalankan
+1. Jalankan Apache dan MySQL dari XAMPP.
+2. Buka `http://localhost/phpmyadmin`.
+3. Pilih menu Import, lalu impor file `database/kuliahku.sql`.
+4. Pastikan database `kuliahku` dan empat tabel sudah muncul.
+5. Buka terminal VS Code pada folder utama proyek.
+6. Jalankan `npm install`.
+7. Salin `.env.example` menjadi `.env`.
+8. Sesuaikan pengaturan database di `.env` jika konfigurasi MySQL berbeda.
+9. Jalankan `npm start`.
+10. Buka `http://localhost:3000/api/health` untuk menguji server.
+11. Buka `http://localhost:3000/api/db-test` untuk menguji koneksi database.
+12. Buka `http://localhost:3000` untuk melihat tampilan KuliahKu.
 
-Buka alamat yang ditampilkan terminal di browser, misalnya `http://127.0.0.1:5500`.
-
-Jika port 5500 sudah digunakan, server secara otomatis mencoba port berikutnya.
-
-## Mengakses melalui internet
-
-Repositori ini dikonfigurasi untuk menerbitkan folder `public` ke GitHub Pages
-setiap kali ada perubahan pada branch `utama`. Di GitHub, buka **Settings →
-Pages**, pilih **GitHub Actions** sebagai sumber deployment, lalu push perubahan
-ke branch tersebut. Setelah workflow **Deploy KuliahKu to GitHub Pages** selesai,
-alamat situs akan terlihat di **Settings → Pages** dan pada hasil workflow.
+## Catatan
+- Pada Progress 2, data contoh pada frontend masih digunakan.
+- Integrasi CRUD frontend ke database dilakukan pada Progress 3.
+- Jangan mengunggah file `.env` ke GitHub.

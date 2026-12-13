@@ -1,62 +1,47 @@
-const http = require("http");
-const fs = require("fs");
+const express = require("express");
 const path = require("path");
+require("dotenv").config();
 
-const host = "127.0.0.1";
-const port = Number(process.env.PORT) || 5500;
-const publicDirectory = path.resolve(__dirname, "..", "public");
+const db = require("./db");
 
-const contentTypes = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".svg": "image/svg+xml",
-  ".ico": "image/x-icon"
-};
+const app = express();
+const PORT = process.env.PORT || 3000;
 
-const server = http.createServer((request, response) => {
-  const requestPath = request.url === "/" ? "/index.html" : request.url.split("?")[0];
-  const filePath = path.resolve(publicDirectory, `.${requestPath}`);
+// Middleware untuk membaca JSON dan menyajikan halaman frontend.
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "../public")));
 
-  if (!filePath.startsWith(publicDirectory + path.sep)) {
-    response.writeHead(403);
-    response.end("Forbidden");
-    return;
-  }
-
-  fs.readFile(filePath, (error, content) => {
-    if (error) {
-      response.writeHead(error.code === "ENOENT" ? 404 : 500);
-      response.end(error.code === "ENOENT" ? "Not Found" : "Server Error");
-      return;
-    }
-
-    response.writeHead(200, {
-      "Content-Type": contentTypes[path.extname(filePath).toLowerCase()] ||
-        "application/octet-stream"
+// Memeriksa apakah server berjalan.
+app.get("/api/health", (req, res) => {
+    res.json({
+        status: "success",
+        message: "Server KuliahKu berjalan."
     });
-    response.end(content);
-  });
 });
 
-function listen(portToUse) {
-  server.once("error", error => {
-    if (error.code === "EADDRINUSE" && portToUse < port + 10) {
-      listen(portToUse + 1);
-      return;
+// Menguji koneksi Node.js ke database MySQL.
+app.get("/api/db-test", async (req, res) => {
+    try {
+        const [rows] = await db.query("SELECT DATABASE() AS database_name, NOW() AS server_time");
+
+        res.json({
+            status: "success",
+            message: "Koneksi ke database MySQL berhasil.",
+            database: rows[0].database_name,
+            waktu_server: rows[0].server_time
+        });
+    } catch (error) {
+        console.error("Kesalahan koneksi database:", error.message);
+
+        res.status(500).json({
+            status: "error",
+            message: "Koneksi database gagal. Periksa XAMPP, database, dan file .env.",
+            detail: error.message
+        });
     }
+});
 
-    console.error(`Gagal menjalankan server: ${error.message}`);
-    process.exitCode = 1;
-  });
-
-  server.listen(portToUse, host, () => {
-    console.log(`KuliahKu berjalan di http://127.0.0.1:${portToUse}`);
-  });
-}
-
-listen(port);
+// Menjalankan server.
+app.listen(PORT, () => {
+    console.log(`Server KuliahKu berjalan di http://localhost:${PORT}`);
+});
