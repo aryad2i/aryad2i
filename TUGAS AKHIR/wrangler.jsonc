@@ -1,0 +1,18 @@
+
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kuliahku",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kuliahku-db",
+      "database_id": "743ae3b2-3b05-463c-a1d5-d9709cc7b363"
+    }
+  ]
+}

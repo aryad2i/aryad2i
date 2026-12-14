@@ -1,63 +1,105 @@
 
 // =====================================
-// 1. DATA CONTOH
+// 1. KONFIGURASI DAN DATA
 // =====================================
 
-let courses = [
-    { id: 1, name: "Pemrograman Web", lecturer: "Bapak Dosen", sks: 3 },
-    { id: 2, name: "Basis Data", lecturer: "Ibu Dosen", sks: 3 },
-    { id: 3, name: "Struktur Data", lecturer: "Bapak Dosen", sks: 2 }
-];
+const API = "/api";
 
-function dateFromToday(days) {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return date.toISOString().split("T")[0];
-}
-
-let tasks = [
-    {
-        id: 1,
-        name: "Membuat halaman website",
-        course: "Pemrograman Web",
-        deadline: dateFromToday(2),
-        status: "Belum dikerjakan"
-    },
-    {
-        id: 2,
-        name: "Membuat ERD database",
-        course: "Basis Data",
-        deadline: dateFromToday(4),
-        status: "Dikerjakan"
-    },
-    {
-        id: 3,
-        name: "Mengerjakan latihan algoritma",
-        course: "Struktur Data",
-        deadline: dateFromToday(6),
-        status: "Selesai"
-    }
-];
-
-let schedules = [
-    { id: 1, day: "Senin", time: "08:00 - 10:30", course: "Pemrograman Web", room: "Lab Komputer" },
-    { id: 2, day: "Selasa", time: "10:00 - 12:00", course: "Basis Data", room: "Ruang 204" },
-    { id: 3, day: "Rabu", time: "13:00 - 15:00", course: "Struktur Data", room: "Ruang 202" }
-];
+let courses = [];
+let tasks = [];
+let schedules = [];
 
 let currentForm = "";
-let nextId = 4;
-
-// =====================================
-// 2. ELEMEN HTML
-// =====================================
 
 const modal = document.getElementById("modal");
 const formFields = document.getElementById("form-fields");
 const dataForm = document.getElementById("data-form");
 
+const days = [
+    "Senin", "Selasa", "Rabu", "Kamis",
+    "Jumat", "Sabtu", "Minggu"
+];
+
+const statuses = [
+    "Belum dikerjakan",
+    "Dikerjakan",
+    "Selesai"
+];
+
 // =====================================
-// 3. NAVIGASI HALAMAN
+// 2. FUNGSI KOMUNIKASI API
+// =====================================
+
+async function apiRequest(endpoint, options = {}) {
+    const response = await fetch(API + endpoint, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...options.headers
+        }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.message || "Terjadi kesalahan.");
+    }
+
+    return result;
+}
+
+function showError(error) {
+    console.error(error);
+    alert(error.message || "Terjadi kesalahan pada aplikasi.");
+}
+
+// =====================================
+// 3. MENGAMBIL DATA DARI DATABASE
+// =====================================
+
+async function loadData() {
+    try {
+        const [courseData, taskData, scheduleData] =
+            await Promise.all([
+                apiRequest("/mata-kuliah"),
+                apiRequest("/tugas"),
+                apiRequest("/jadwal")
+            ]);
+
+        courses = courseData.map(item => ({
+            id: item.id,
+            name: item.nama_mata_kuliah,
+            lecturer: item.nama_dosen,
+            sks: item.sks
+        }));
+
+        tasks = taskData.map(item => ({
+            id: item.id,
+            name: item.nama_tugas,
+            course: item.nama_mata_kuliah,
+            courseId: item.mata_kuliah_id,
+            deadline: item.deadline,
+            status: item.status
+        }));
+
+        schedules = scheduleData.map(item => ({
+            id: item.id,
+            day: item.hari,
+            time: `${item.jam_mulai} - ${item.jam_selesai}`,
+            course: item.nama_mata_kuliah,
+            courseId: item.mata_kuliah_id,
+            room: item.ruangan
+        }));
+
+        renderAll();
+
+    } catch (error) {
+        showError(error);
+    }
+}
+
+// =====================================
+// 4. NAVIGASI HALAMAN
 // =====================================
 
 const pageInfo = {
@@ -80,6 +122,8 @@ const pageInfo = {
 };
 
 function navigateTo(page) {
+    if (!pageInfo[page]) return;
+
     document.querySelectorAll(".page").forEach(section => {
         section.classList.remove("active");
     });
@@ -113,8 +157,19 @@ document.querySelectorAll("[data-goto]").forEach(button => {
 });
 
 // =====================================
-// 4. FORMAT TANGGAL
+// 5. FORMAT TANGGAL DAN TEKS
 // =====================================
+
+function dateFromToday(daysAhead) {
+    const date = new Date();
+    date.setDate(date.getDate() + daysAhead);
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+}
 
 function formatDate(date) {
     if (!date) return "-";
@@ -129,17 +184,25 @@ function formatDate(date) {
     );
 }
 
-const today = new Date();
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
+}
 
 document.getElementById("current-date").textContent =
-    today.toLocaleDateString("id-ID", {
+    new Date().toLocaleDateString("id-ID", {
         day: "numeric",
         month: "long",
         year: "numeric"
     });
 
 // =====================================
-// 5. DASHBOARD DAN STATISTIK
+// 6. DASHBOARD
 // =====================================
 
 function renderDashboard() {
@@ -176,7 +239,7 @@ function renderDashboard() {
 }
 
 // =====================================
-// 6. DAFTAR TUGAS
+// 7. DAFTAR TUGAS
 // =====================================
 
 function statusClass(status) {
@@ -270,44 +333,52 @@ document.getElementById("filter-task").addEventListener(
 );
 
 document.getElementById("task-table").addEventListener(
-    "click", event => {
-
+    "click", async event => {
         const toggleButton = event.target.closest("[data-toggle]");
         const deleteButton = event.target.closest("[data-delete]");
 
-        if (toggleButton) {
-            const task = tasks.find(
-                item => item.id === Number(toggleButton.dataset.toggle)
-            );
+        try {
+            if (toggleButton) {
+                const id = Number(toggleButton.dataset.toggle);
+                const task = tasks.find(item => item.id === id);
 
-            const statuses = [
-                "Belum dikerjakan",
-                "Dikerjakan",
-                "Selesai"
-            ];
+                if (!task) return;
 
-            const currentIndex = statuses.indexOf(task.status);
+                const currentIndex = statuses.indexOf(task.status);
+                const nextStatus = statuses[
+                    (currentIndex + 1) % statuses.length
+                ];
 
-            task.status = statuses[
-                (currentIndex + 1) % statuses.length
-            ];
+                await apiRequest(`/tugas/${id}/status`, {
+                    method: "PATCH",
+                    body: JSON.stringify({
+                        status: nextStatus
+                    })
+                });
 
-            renderAll();
-        }
-
-        if (deleteButton) {
-            const id = Number(deleteButton.dataset.delete);
-
-            if (confirm("Apakah kamu yakin ingin menghapus tugas ini?")) {
-                tasks = tasks.filter(task => task.id !== id);
-                renderAll();
+                await loadData();
             }
+
+            if (deleteButton) {
+                const id = Number(deleteButton.dataset.delete);
+
+                if (confirm("Apakah kamu yakin ingin menghapus tugas ini?")) {
+                    await apiRequest(`/tugas/${id}`, {
+                        method: "DELETE"
+                    });
+
+                    await loadData();
+                    alert("Tugas berhasil dihapus.");
+                }
+            }
+        } catch (error) {
+            showError(error);
         }
     }
 );
 
 // =====================================
-// 7. DATA MATA KULIAH
+// 8. MATA KULIAH
 // =====================================
 
 function renderCourses() {
@@ -325,7 +396,8 @@ function renderCourses() {
             <h3>${escapeHTML(course.name)}</h3>
             <p>Dosen: ${escapeHTML(course.lecturer)}</p>
             <small>${course.sks} SKS</small>
-            <button class="table-action" data-delete-course="${course.id}">
+            <button class="table-action"
+                data-delete-course="${course.id}">
                 Hapus
             </button>
         </div>
@@ -333,40 +405,45 @@ function renderCourses() {
 }
 
 document.getElementById("course-grid").addEventListener(
-    "click", event => {
+    "click", async event => {
         const button = event.target.closest("[data-delete-course]");
 
-        if (button) {
-            const id = Number(button.dataset.deleteCourse);
+        if (!button) return;
 
-            if (confirm("Hapus mata kuliah ini?")) {
-                const course = courses.find(item => item.id === id);
+        const id = Number(button.dataset.deleteCourse);
+        const course = courses.find(item => item.id === id);
 
-                if (tasks.some(task => task.course === course.name)) {
-                    alert("Mata kuliah masih digunakan oleh data tugas.");
-                    return;
-                }
+        if (!course) return;
 
-                if (schedules.some(item => item.course === course.name)) {
-                    alert("Mata kuliah masih digunakan oleh jadwal.");
-                    return;
-                }
+        if (tasks.some(task => task.courseId === id)) {
+            alert("Mata kuliah masih digunakan oleh data tugas.");
+            return;
+        }
 
-                courses = courses.filter(item => item.id !== id);
-                renderAll();
-            }
+        if (schedules.some(item => item.courseId === id)) {
+            alert("Mata kuliah masih digunakan oleh jadwal.");
+            return;
+        }
+
+        if (!confirm("Hapus mata kuliah ini?")) return;
+
+        try {
+            await apiRequest(`/mata-kuliah/${id}`, {
+                method: "DELETE"
+            });
+
+            await loadData();
+            alert("Mata kuliah berhasil dihapus.");
+
+        } catch (error) {
+            showError(error);
         }
     }
 );
 
 // =====================================
-// 8. JADWAL PERKULIAHAN
+// 9. JADWAL KULIAH
 // =====================================
-
-const days = [
-    "Senin", "Selasa", "Rabu", "Kamis",
-    "Jumat", "Sabtu", "Minggu"
-];
 
 function renderSchedule() {
     const container = document.getElementById("schedule-table");
@@ -377,9 +454,11 @@ function renderSchedule() {
 
     if (sorted.length === 0) {
         container.innerHTML = `
-            <tr><td colspan="4">
-                <div class="empty-state">Belum ada jadwal kuliah.</div>
-            </td></tr>
+            <tr>
+                <td colspan="4">
+                    <div class="empty-state">Belum ada jadwal kuliah.</div>
+                </td>
+            </tr>
         `;
         return;
     }
@@ -421,16 +500,24 @@ function renderTodaySchedule() {
 }
 
 // =====================================
-// 9. MODAL DAN FORM TAMBAH DATA
+// 10. MODAL DAN FORM
 // =====================================
 
 function openModal(type) {
+    if (
+        (type === "task" || type === "schedule") &&
+        courses.length === 0
+    ) {
+        alert("Tambahkan mata kuliah terlebih dahulu.");
+        return;
+    }
+
     currentForm = type;
 
     const title = document.getElementById("modal-title");
 
     const courseOptions = courses.map(course => `
-        <option value="${escapeHTML(course.name)}">
+        <option value="${course.id}">
             ${escapeHTML(course.name)}
         </option>
     `).join("");
@@ -441,13 +528,13 @@ function openModal(type) {
         formFields.innerHTML = `
             <div class="form-group">
                 <label>Nama Tugas</label>
-                <input type="text" name="name" required maxlength="100"
-                    placeholder="Masukkan nama tugas">
+                <input type="text" name="name" required
+                    maxlength="100" placeholder="Masukkan nama tugas">
             </div>
 
             <div class="form-group">
                 <label>Mata Kuliah</label>
-                <select name="course" required>
+                <select name="courseId" required>
                     <option value="">Pilih mata kuliah</option>
                     ${courseOptions}
                 </select>
@@ -462,9 +549,9 @@ function openModal(type) {
             <div class="form-group">
                 <label>Status</label>
                 <select name="status">
-                    <option>Belum dikerjakan</option>
-                    <option>Dikerjakan</option>
-                    <option>Selesai</option>
+                    ${statuses.map(status =>
+                        `<option value="${status}">${status}</option>`
+                    ).join("")}
                 </select>
             </div>
         `;
@@ -476,14 +563,14 @@ function openModal(type) {
         formFields.innerHTML = `
             <div class="form-group">
                 <label>Nama Mata Kuliah</label>
-                <input type="text" name="name" required maxlength="100"
-                    placeholder="Nama mata kuliah">
+                <input type="text" name="name" required
+                    maxlength="100" placeholder="Nama mata kuliah">
             </div>
 
             <div class="form-group">
                 <label>Nama Dosen</label>
-                <input type="text" name="lecturer" required maxlength="100"
-                    placeholder="Nama dosen">
+                <input type="text" name="lecturer" required
+                    maxlength="100" placeholder="Nama dosen">
             </div>
 
             <div class="form-group">
@@ -501,19 +588,25 @@ function openModal(type) {
                 <label>Hari</label>
                 <select name="day" required>
                     <option value="">Pilih hari</option>
-                    ${days.map(day => `<option>${day}</option>`).join("")}
+                    ${days.map(day =>
+                        `<option value="${day}">${day}</option>`
+                    ).join("")}
                 </select>
             </div>
 
             <div class="form-group">
-                <label>Jam</label>
-                <input type="text" name="time" required
-                    placeholder="08:00 - 10:00">
+                <label>Jam Mulai</label>
+                <input type="time" name="startTime" required>
+            </div>
+
+            <div class="form-group">
+                <label>Jam Selesai</label>
+                <input type="time" name="endTime" required>
             </div>
 
             <div class="form-group">
                 <label>Mata Kuliah</label>
-                <select name="course" required>
+                <select name="courseId" required>
                     <option value="">Pilih mata kuliah</option>
                     ${courseOptions}
                 </select>
@@ -525,11 +618,6 @@ function openModal(type) {
                     placeholder="Contoh: Ruang 201">
             </div>
         `;
-    }
-
-    if ((type === "task" || type === "schedule") && courses.length === 0) {
-        alert("Tambahkan mata kuliah terlebih dahulu.");
-        return;
     }
 
     dataForm.reset();
@@ -566,71 +654,71 @@ modal.addEventListener("click", event => {
 });
 
 // =====================================
-// 10. MENYIMPAN DATA SEMENTARA
+// 11. MENYIMPAN DATA KE DATABASE
 // =====================================
 
-dataForm.addEventListener("submit", event => {
+dataForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     const data = Object.fromEntries(new FormData(dataForm));
 
-    if (currentForm === "task") {
-        tasks.push({
-            id: nextId++,
-            name: data.name.trim(),
-            course: data.course,
-            deadline: data.deadline,
-            status: data.status
-        });
-    }
-
-    if (currentForm === "course") {
-        const exists = courses.some(
-            course => course.name.toLowerCase() === data.name.trim().toLowerCase()
-        );
-
-        if (exists) {
-            alert("Mata kuliah tersebut sudah terdaftar.");
-            return;
+    try {
+        if (currentForm === "task") {
+            await apiRequest("/tugas", {
+                method: "POST",
+                body: JSON.stringify({
+                    name: data.name.trim(),
+                    courseId: Number(data.courseId),
+                    deadline: data.deadline,
+                    status: data.status
+                })
+            });
         }
 
-        courses.push({
-            id: nextId++,
-            name: data.name.trim(),
-            lecturer: data.lecturer.trim(),
-            sks: Number(data.sks)
-        });
+        if (currentForm === "course") {
+            const exists = courses.some(
+                course =>
+                    course.name.toLowerCase() ===
+                    data.name.trim().toLowerCase()
+            );
+
+            if (exists) {
+                alert("Mata kuliah tersebut sudah terdaftar.");
+                return;
+            }
+
+            await apiRequest("/mata-kuliah", {
+                method: "POST",
+                body: JSON.stringify({
+                    name: data.name.trim(),
+                    lecturer: data.lecturer.trim(),
+                    sks: Number(data.sks)
+                })
+            });
+        }
+
+        if (currentForm === "schedule") {
+            await apiRequest("/jadwal", {
+                method: "POST",
+                body: JSON.stringify({
+                    courseId: Number(data.courseId),
+                    day: data.day,
+                    startTime: data.startTime,
+                    endTime: data.endTime,
+                    room: data.room.trim()
+                })
+            });
+        }
+
+        closeModal();
+        await loadData();
+
+        alert("Data berhasil disimpan ke database!");
+
+    } catch (error) {
+        showError(error);
     }
-
-    if (currentForm === "schedule") {
-        schedules.push({
-            id: nextId++,
-            day: data.day,
-            time: data.time.trim(),
-            course: data.course,
-            room: data.room.trim()
-        });
-    }
-
-    closeModal();
-    renderAll();
-
-    alert("Data berhasil ditambahkan!");
 });
-
-// =====================================
-// 11. KEAMANAN TAMPILAN TEKS
-// =====================================
-
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, character => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-    })[character]);
-}
 
 // =====================================
 // 12. MENAMPILKAN SELURUH DATA
@@ -643,5 +731,8 @@ function renderAll() {
     renderSchedule();
 }
 
-// Jalankan aplikasi
-renderAll();
+// =====================================
+// 13. MENJALANKAN APLIKASI
+// =====================================
+
+loadData();

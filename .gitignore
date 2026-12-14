@@ -1,0 +1,11 @@
+node_modules/
+**/node_modules/
+.wrangler/
+**/.wrangler/
+.env
+.env.*
+!.env.example
+.dev.vars
+**/.dev.vars
+*.log
+TUGAS AKHIR.zip
